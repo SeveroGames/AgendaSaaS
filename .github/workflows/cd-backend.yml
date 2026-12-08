@@ -1,0 +1,52 @@
+name: CD - Update AWS Lambda Functions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/src/**"
+      - ".github/workflows/cd-backend.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-lambdas:
+    name: Package & Update Lambda Code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package Python Backend
+        run: |
+          cd backend/src
+          zip -r ../../backend.zip .
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-2
+
+      - name: Update All Project Lambdas
+        run: |
+          FUNCTIONS=(
+            "saas-agenda-post-confirmation-dev"
+            "saas-agenda-invite_staff-dev"
+            "saas-agenda-create_client-dev"
+            "saas-agenda-list_clients-dev"
+            "saas-agenda-create_appointment-dev"
+            "saas-agenda-list_appointments-dev"
+            "saas-agenda-update_appointment_status-dev"
+            "saas-agenda-create_invoice-dev"
+            "saas-agenda-list_invoices-dev"
+            "saas-agenda-mark_invoice_paid-dev"
+          )
+          for fn in "${FUNCTIONS[@]}"; do
+            echo "Updating $fn..."
+            aws lambda update-function-code \
+              --function-name "$fn" \
+              --zip-file fileb://backend.zip \
+              --publish > /dev/null
+          done
